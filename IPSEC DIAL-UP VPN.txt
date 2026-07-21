@@ -1,0 +1,108 @@
+IPSEC DIAL-UP VPN
+
+Why we use IPsec dial up vpn when we already have ssl-vpn?
+>The IPsec vpn works at layer3 of the osi model and the ssl-vpn
+works at layer7.
+>To secure the layer3 traffic we can directly encrypt it but to encrypt
+the traffic at layer7 we need to add a header which is a huge performance issue
+on the firewall.
+>The TCP-OVER-TCP in ssl-vpn consumes more process and the IPsec uses UDP
+completely avoiding the acknowledgement making the process easy.
+
+*First lets configure IPsec dial up for local users
+
+Lets create a local user
+User & Authentication > User Definition
++Create new
+User Type
+Local User
+
+Login Credentials
+Username: Doomsday
+Password: Admin@123
+
+Contact Info
+Configure 2FA through CLI
+
+Extra Info
+User Account Status: Enabled
+Submit
+
+Lets create user Groups
+User & Authentication > User Groups
+
+Name: Dooms_Grp
+Type: Firewall
+Members: Doomsday
+
+Remote Group: Used for remote users using LDAP/Radius server
+we see this later!!
+
+VPN Setup
+Name: TJ-IPSEC-DIALUP
+Template type: Remote Access
+
+Authentication
+Incoming Interface: WAN
+Authentication method: Pre-shared Key
+Pre-shared key: Admin@123
+User Group: Dooms_Grp
+
+Policy & Routing
+Local Interface: LAN
+Local Address: 192.168.1.0/24
+Client Address Range: 199.199.199.1-199.199.199.10
+Subnet Mask: 255.255.255.255
+DNS Server: Use System DNS
+Enable IPv4 Split Tunnel(enable)
+Allow Endpoint Registration(enable)
+
+Client Options
+save password(enable)
+
+Review Settings
+..
+
+
+Now we need to convert this dialup tunnel into custom tunnel
+VPN>IPsec Tunnels>(Newly Created dialup - TJ-IPSEC-DIALUP)
+
+we need to add the encryption and authentication algorithms
+for phase1 and phase2 also the dh group and peer id in the 
+authentication section as it is in the forticlient to work
+properly.
+____________________________________________________________
+
+Now to configure for the LDAP users
+we just need to do ipsec in ikev1 because ldap and ikev2
+are not compatible.;
+Also we need to add the following commands through CLI:
+
+config vpn ipsec phase1-interface
+edit TJ-IPSEC-DIALUP
+set eap enable
+set eap-identity send-requests
+set authusrgrp Dooms_Grp_LDAP --> New user group created for 
+ldap users.
+the rest everything is the same only we'll the configuration of the 
+LDAP Server
+
+User & Authentication > LDAP Servers
++Create New
+Name: LDAP
+Server IP/Name: <LDAP_SERVER_IP>
+Server Port: 389 ---> for LDAP which is not secure
+	     636 ---> for LDAPS the secure version of it
+Common Name Identifier: cn --> The user has to type their firstname then lastname                                 and then their passwords
+			sAMAccountName --> The user has to only type their short
+					   logon name given in the AD Server.
+Distinguished Name: Browse and select the group created on the
+		    AD that you need to authenticate.
+Bind Type: Regular
+Username: Administrators username
+Password: ""
+Connection status: Successful
+Test Connectivty: Connection with the AD
+Test User Credentials: we can test the users credentials here.
+ 
+
